@@ -1,0 +1,33 @@
+IZDENIZ Operis TV Player v2.1.0 R11 - GitHub source
+
+Repository root:
+- .github/workflows/build-apk.yml
+- .github/workflows/build-release-apk.yml
+- app/build.gradle
+- app/src/main/AndroidManifest.xml
+- app/src/main/assets/index.html
+- app/src/main/java/tr/izdeniz/signage/MainActivity.java
+- app/src/main/java/tr/izdeniz/signage/OperisApiClient.java
+- app/src/main/java/tr/izdeniz/signage/NativeTelemetry.java
+- app/src/main/java/tr/izdeniz/signage/ApkInstaller.java
+- app/src/main/java/tr/izdeniz/signage/ApkInstallReceiver.java
+- app/src/main/java/tr/izdeniz/signage/BootReceiver.java
+- app/src/main/java/tr/izdeniz/signage/OperisDeviceAdminReceiver.java
+- app/src/main/res/xml/device_admin.xml
+- build.gradle
+- settings.gradle
+- gradle.properties
+- tests/r11_source_contract_test.py
+- README.md
+- BUILD-GITHUB.md
+- .gitignore
+
+Build environment:
+- Java 17
+- Gradle 8.9 (GitHub Actions setup-gradle)
+- Android Gradle Plugin 8.7.3
+- compileSdk/targetSdk 35
+- minSdk 30
+
+No keystore/private signing material is included.
+No Gradle wrapper JAR is included; GitHub Actions installs Gradle 8.9 explicitly.
