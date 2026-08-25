@@ -1,15 +1,7 @@
-# IZDENIZ Operis TV Player v2.1.0 R11
+# Operis TV Player v2.1.0
+Android 11+ (API 30) kaynak projesi. Paket kimliği `tr.izdeniz.signage`, versionCode 20101, versionName 2.1.0-r12.
 
-Android 11+ (API 30+) TV Box istemcisi.
+Bu kaynak ağ kayıt/heartbeat/player-state/offline cache davranışının `assets/index.html` tarafını ve WebView native shell'ini içerir. Release imza anahtarı kaynak pakete gömülmez.
 
-Ana ozellikler:
-- native sunucu baglantisi ve heartbeat/komut trafigi,
-- server-driven dinamik layout renderer,
-- native cihaz telemetrisi,
-- merkezi komutlar,
-- native medya cache,
-- SHA-256 dogrulamali APK guncelleme ve PackageInstaller,
-- ekran acik tutma / Device Owner yetenekleri,
-- gizli bakim menusu; bakim PIN'i APK assetinde veya ekranda yazilmaz.
 
-GitHub build adimlari icin `BUILD-GITHUB.md` dosyasina bakin.
+Build kimligi: `FINAL-R12-STAGE2`.
