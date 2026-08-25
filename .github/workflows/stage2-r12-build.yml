@@ -1,0 +1,109 @@
+name: Build Operis R12 Stage2 APK
+
+on:
+  push:
+    branches: [stage2-r12-apk-build]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      OPERIS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      OPERIS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      OPERIS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: R12 kaynagini ac
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/r12"
+          cat ci/source.part.* | base64 --decode > "$RUNNER_TEMP/r12.tar.gz"
+          echo "3b006ef9a3715d726241dc9834e8c80694e572ac0a281281037e10cf01235816  $RUNNER_TEMP/r12.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/r12.tar.gz" -C "$RUNNER_TEMP/r12"
+      - name: Kaynak sozlesmelerini dogrula
+        working-directory: ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source
+        run: |
+          python3 tests/apk_installer_contract_test.py
+          python3 tests/r12_release_contract_test.py
+      - name: Android unit testleri
+        working-directory: ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source
+        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Debug APK derle
+        working-directory: ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Debug APK dogrula
+        working-directory: ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -p "$APK" assets/index.html | grep -F "BUILD_ID='FINAL-R12-STAGE2'"
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Release signing secrets kontrolu
+        id: signing
+        shell: bash
+        run: |
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${OPERIS_KEYSTORE_PASSWORD:-}" ] && [ -n "${OPERIS_KEY_ALIAS:-}" ] && [ -n "${OPERIS_KEY_PASSWORD:-}" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Signed release atlandi: signing secrets eksik."
+          fi
+      - name: Release keystore hazirla
+        if: steps.signing.outputs.available == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/operis-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "OPERIS_KEYSTORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
+      - name: Signed release APK derle
+        if: steps.signing.outputs.available == 'true'
+        working-directory: ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source
+        env:
+          OPERIS_REQUIRE_RELEASE_SIGNING: 'true'
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Signed release APK imzasini dogrula
+        if: steps.signing.outputs.available == 'true'
+        working-directory: ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          unzip -p "$APK" assets/index.html | grep -F "BUILD_ID='FINAL-R12-STAGE2'"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$APK.apksigner.txt"
+          ACTUAL="$(grep -m1 'Signer #1 certificate SHA-256 digest:' "$APK.apksigner.txt" | sed 's/.*: //' | tr -d ': ' | tr 'A-F' 'a-f')"
+          test "$ACTUAL" = "a8b48252813d53d18d2d36667ef0ecc606868a89562b4c307f99c09b98649167"
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Debug artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Operis-TV-Player-v2.1.0-r12-debug
+          path: |
+            ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source/app/build/outputs/apk/debug/app-debug.apk
+            ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source/app/build/outputs/apk/debug/app-debug.apk.sha256
+      - name: Signed release artifact
+        if: steps.signing.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Operis-TV-Player-v2.1.0-r12-release
+          path: |
+            ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source/app/build/outputs/apk/release/app-release.apk
+            ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source/app/build/outputs/apk/release/app-release.apk.sha256
+            ${{ runner.temp }}/r12/IZDENIZ-Operis-TV-Player-v2.1.0-GitHub-Source/app/build/outputs/apk/release/app-release.apk.apksigner.txt
